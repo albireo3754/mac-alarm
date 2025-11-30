@@ -1,4 +1,4 @@
-use chrono::{Local, NaiveTime};
+use chrono::{Datelike, Local, NaiveTime};
 use std::fmt;
 use std::process::Command;
 
@@ -179,6 +179,7 @@ impl Workflow for OpenUrlWorkflow {
 pub struct WorkflowConfig {
     pub workflows: Vec<WorkflowItem>,
     pub scheduled_time: Option<String>,
+    pub scheduled_days: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -203,6 +204,31 @@ impl WorkflowConfig {
     }
 
     pub fn validate_execution_time(&self) -> bool {
+        // Check days first if configured
+        if let Some(scheduled_days) = &self.scheduled_days {
+            let now = Local::now();
+            let current_weekday = now.weekday();
+
+            // Map chrono Weekday to our char representation
+            let current_char = match current_weekday {
+                chrono::Weekday::Mon => 'M',
+                chrono::Weekday::Tue => 'T',
+                chrono::Weekday::Wed => 'W',
+                chrono::Weekday::Thu => 'R',
+                chrono::Weekday::Fri => 'F',
+                chrono::Weekday::Sat => 'S',
+                chrono::Weekday::Sun => 'U',
+            };
+
+            if !scheduled_days.contains(current_char) {
+                println!(
+                    "Current day {} ({}) is not in scheduled days {}",
+                    current_weekday, current_char, scheduled_days
+                );
+                return false;
+            }
+        }
+
         if let Some(scheduled_str) = &self.scheduled_time {
             let scheduled = match NaiveTime::parse_from_str(scheduled_str, "%H:%M:%S") {
                 Ok(t) => t,

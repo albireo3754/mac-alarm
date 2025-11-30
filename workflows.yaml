@@ -1,5 +1,6 @@
 workflows:
-  - type: open_url
-    name: Morning YouTube Video
-    url: https://www.youtube.com/watch?v=yQpK8lR0xas&autoplay=1
-    scheduled_time: 08:00:00
+- type: open_url
+  name: Morning YouTube Video
+  url: https://www.youtube.com/watch?v=yQpK8lR0xas&autoplay=1
+scheduled_time: 08:00:00
+scheduled_days: MTWFSU

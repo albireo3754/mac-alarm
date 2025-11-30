@@ -59,10 +59,14 @@ fn main() {
                 match WorkflowConfig::from_file(config_path) {
                     Ok(mut config) => {
                         config.scheduled_time = Some(args.time.clone());
+                        config.scheduled_days = Some(args.days.clone());
                         if let Err(e) = config.save(config_path) {
                             eprintln!("Failed to update workflows.yaml: {}", e);
                         } else {
-                            println!("Updated workflows.yaml with scheduled time: {}", args.time);
+                            println!(
+                                "Updated workflows.yaml with scheduled time: {} and days: {}",
+                                args.time, args.days
+                            );
                         }
                     }
                     Err(e) => {

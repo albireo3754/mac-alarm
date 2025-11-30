@@ -1,5 +1,6 @@
 #![allow(clippy::unwrap_used)]
 use alarm::WorkflowConfig;
+use chrono::Local;
 use std::env;
 
 fn main() {
@@ -15,7 +16,9 @@ fn main() {
         Ok(config) => {
             if !config.validate_execution_time() {
                 println!(
-                    "Skipping workflow execution: Current time is not within the scheduled window."
+                    "Skipping workflow execution: Current time: {} is not within the scheduled: {} window.",
+                    Local::now().format("%H:%M:%S"),
+                    config.scheduled_time.unwrap_or("N/A".to_string()),
                 );
                 return;
             }
