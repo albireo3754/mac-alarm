@@ -83,11 +83,142 @@ pub fn get_status() -> std::io::Result<String> {
     let output = Command::new("pmset").arg("-g").arg("sched").output()?;
 
     if output.status.success() {
-        Ok(String::from_utf8_lossy(&output.stdout).to_string())
+        let raw_output = String::from_utf8_lossy(&output.stdout).to_string();
+        Ok(filter_status_output(&raw_output))
     } else {
         Err(std::io::Error::other(
             String::from_utf8_lossy(&output.stderr).to_string(),
         ))
+    }
+}
+
+fn filter_status_output(output: &str) -> String {
+    if output.contains("Repeating power events:") {
+        let mut result = String::new();
+        let mut in_repeating = false;
+        for line in output.lines() {
+            if line.trim().starts_with("Repeating power events:") {
+                in_repeating = true;
+                result.push_str(line);
+                result.push('\n');
+                continue;
+            }
+            if line.trim().starts_with("Scheduled power events:") {
+                in_repeating = false;
+            }
+            if in_repeating {
+                result.push_str(line);
+                result.push('\n');
+            }
+        }
+        return result.trim().to_string();
+    } else if output.contains("Scheduled power events:") {
+        return "No repeating power events scheduled.".to_string();
+    }
+
+    output.to_string()
+}
+
+// ============================================================================
+// Workflow System
+// ============================================================================
+
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::Path;
+
+/// Trait for executable workflows
+pub trait Workflow {
+    fn execute(&self) -> Result<(), String>;
+    fn name(&self) -> &str;
+}
+
+/// Configuration for opening a URL
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OpenUrlWorkflow {
+    pub name: String,
+    pub url: String,
+}
+
+impl Workflow for OpenUrlWorkflow {
+    fn execute(&self) -> Result<(), String> {
+        println!("Executing workflow: {}", self.name);
+        println!("Opening URL: {}", self.url);
+
+        #[cfg(target_os = "macos")]
+        let result = Command::new("open").arg(&self.url).output();
+
+        #[cfg(not(target_os = "macos"))]
+        let result = Err(std::io::Error::new(
+            std::io::ErrorKind::Other,
+            "Not supported on this OS",
+        ));
+
+        match result {
+            Ok(output) => {
+                if output.status.success() {
+                    println!("✓ Successfully opened URL");
+                    Ok(())
+                } else {
+                    let error = String::from_utf8_lossy(&output.stderr).to_string();
+                    Err(format!("Failed to open URL: {}", error))
+                }
+            }
+            Err(e) => Err(format!("Failed to execute command: {}", e)),
+        }
+    }
+
+    fn name(&self) -> &str {
+        &self.name
+    }
+}
+
+/// Root configuration structure
+#[derive(Debug, Serialize, Deserialize)]
+pub struct WorkflowConfig {
+    pub workflows: Vec<WorkflowItem>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(tag = "type")]
+pub enum WorkflowItem {
+    #[serde(rename = "open_url")]
+    OpenUrl(OpenUrlWorkflow),
+}
+
+impl WorkflowConfig {
+    pub fn from_file<P: AsRef<Path>>(path: P) -> Result<Self, String> {
+        let content =
+            fs::read_to_string(path).map_err(|e| format!("Failed to read config file: {}", e))?;
+
+        serde_yaml::from_str(&content).map_err(|e| format!("Failed to parse YAML: {}", e))
+    }
+
+    pub fn execute_all(&self) -> Result<(), String> {
+        println!("Executing {} workflow(s)...\n", self.workflows.len());
+
+        let mut errors = Vec::new();
+
+        for (i, item) in self.workflows.iter().enumerate() {
+            println!("[{}/{}]", i + 1, self.workflows.len());
+
+            let result = match item {
+                WorkflowItem::OpenUrl(workflow) => workflow.execute(),
+            };
+
+            if let Err(e) = result {
+                errors.push(e);
+            }
+
+            println!();
+        }
+
+        if errors.is_empty() {
+            println!("✓ All workflows completed successfully");
+            Ok(())
+        } else {
+            Err(format!("Some workflows failed:\n{}", errors.join("\n")))
+        }
     }
 }
 

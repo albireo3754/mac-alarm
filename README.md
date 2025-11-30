@@ -46,3 +46,8 @@ cargo run -- --time 07:00:00 --days MTWRF
 
 - `src/main.rs`: CLI entry point and argument parsing.
 - `src/lib.rs`: Core logic for `pmset` interaction and output parsing.
+
+
+  launchctl unload 
+  /Users/pray/Library/LaunchAgents/com.alarm.sleepwatcher.plist
+  rm /Users/pray/Library/LaunchAgents/com.alarm.sleepwatcher.plist

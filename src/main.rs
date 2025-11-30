@@ -9,7 +9,7 @@ struct Args {
     status: bool,
 
     /// Time to schedule (format: HH:mm:ss)
-    #[arg(short, long, default_value = "08:30:00")]
+    #[arg(short, long, default_value = "10:00:00")]
     time: String,
 
     /// Days to schedule (e.g., MTWFSU)

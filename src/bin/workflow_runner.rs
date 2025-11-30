@@ -1,0 +1,26 @@
+#![allow(clippy::unwrap_used)]
+use alarm::WorkflowConfig;
+use std::env;
+
+fn main() {
+    let config_path = env::args()
+        .nth(1)
+        .unwrap_or_else(|| "workflows.yaml".to_string());
+
+    println!("Loading workflow configuration from: {}", config_path);
+    println!("{}", "=".repeat(60));
+    println!();
+
+    match WorkflowConfig::from_file(&config_path) {
+        Ok(config) => {
+            if let Err(e) = config.execute_all() {
+                eprintln!("\n❌ Error: {}", e);
+                std::process::exit(1);
+            }
+        }
+        Err(e) => {
+            eprintln!("❌ Failed to load configuration: {}", e);
+            std::process::exit(1);
+        }
+    }
+}
