@@ -1,3 +1,4 @@
+use chrono::{Local, NaiveTime};
 use std::fmt;
 use std::process::Command;
 
@@ -177,6 +178,7 @@ impl Workflow for OpenUrlWorkflow {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct WorkflowConfig {
     pub workflows: Vec<WorkflowItem>,
+    pub scheduled_time: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -192,6 +194,49 @@ impl WorkflowConfig {
             fs::read_to_string(path).map_err(|e| format!("Failed to read config file: {}", e))?;
 
         serde_yaml::from_str(&content).map_err(|e| format!("Failed to parse YAML: {}", e))
+    }
+
+    pub fn save<P: AsRef<Path>>(&self, path: P) -> Result<(), String> {
+        let content = serde_yaml::to_string(self)
+            .map_err(|e| format!("Failed to serialize config: {}", e))?;
+        fs::write(path, content).map_err(|e| format!("Failed to write config file: {}", e))
+    }
+
+    pub fn validate_execution_time(&self) -> bool {
+        if let Some(scheduled_str) = &self.scheduled_time {
+            let scheduled = match NaiveTime::parse_from_str(scheduled_str, "%H:%M:%S") {
+                Ok(t) => t,
+                Err(e) => {
+                    eprintln!("Failed to parse scheduled time: {}", e);
+                    return false;
+                }
+            };
+
+            let now = Local::now().time();
+            // Calculate difference in minutes, handling potential day wrap-around roughly by just checking absolute difference
+            // For a robust solution around midnight, we'd need Date info, but we only have Time.
+            // Assuming the machine wakes up on the same day or we just compare time components.
+            // If scheduled is 23:55 and now is 00:05, this simple diff won't work well without dates.
+            // But `alarm` sets repeat wakeups, usually for morning. Let's stick to simple time diff for now.
+            // If the user sets it for 10:00, and it runs at 10:05, diff is 5.
+
+            let diff = now - scheduled;
+            let diff_minutes = diff.num_minutes().abs();
+
+            if diff_minutes <= 10 {
+                true
+            } else {
+                println!(
+                    "Current time {} is not within 10 minutes of scheduled time {}",
+                    now.format("%H:%M:%S"),
+                    scheduled_str
+                );
+                false
+            }
+        } else {
+            // No schedule set, allow execution
+            true
+        }
     }
 
     pub fn execute_all(&self) -> Result<(), String> {

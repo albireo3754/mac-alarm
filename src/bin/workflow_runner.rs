@@ -13,6 +13,13 @@ fn main() {
 
     match WorkflowConfig::from_file(&config_path) {
         Ok(config) => {
+            if !config.validate_execution_time() {
+                println!(
+                    "Skipping workflow execution: Current time is not within the scheduled window."
+                );
+                return;
+            }
+
             if let Err(e) = config.execute_all() {
                 eprintln!("\n❌ Error: {}", e);
                 std::process::exit(1);

@@ -1,4 +1,4 @@
-use alarm::{Day, EventType, Schedule, get_status};
+use alarm::{Day, EventType, Schedule, WorkflowConfig, get_status};
 use clap::Parser;
 
 #[derive(Parser, Debug)]
@@ -9,7 +9,7 @@ struct Args {
     status: bool,
 
     /// Time to schedule (format: HH:mm:ss)
-    #[arg(short, long, default_value = "10:00:00")]
+    #[arg(short, long, default_value = "08:00:00")]
     time: String,
 
     /// Days to schedule (e.g., MTWFSU)
@@ -47,12 +47,31 @@ fn main() {
     // For now, let's assume valid input or fallback to default logic if empty?
     // Actually, let's just use what we parsed. If empty, pmset might complain or do nothing.
 
-    let schedule = Schedule::new(days_vec, EventType::WakeOrPowerOn, args.time);
+    let schedule = Schedule::new(days_vec, EventType::WakeOrPowerOn, args.time.clone());
 
     match schedule.apply() {
         Ok(output) => {
             if output.status.success() {
                 println!("Successfully scheduled wakeorpoweron");
+
+                // Update workflows.yaml
+                let config_path = "workflows.yaml";
+                match WorkflowConfig::from_file(config_path) {
+                    Ok(mut config) => {
+                        config.scheduled_time = Some(args.time.clone());
+                        if let Err(e) = config.save(config_path) {
+                            eprintln!("Failed to update workflows.yaml: {}", e);
+                        } else {
+                            println!("Updated workflows.yaml with scheduled time: {}", args.time);
+                        }
+                    }
+                    Err(e) => {
+                        eprintln!(
+                            "Warning: Could not load workflows.yaml to update time: {}",
+                            e
+                        );
+                    }
+                }
             } else {
                 eprintln!(
                     "Failed to schedule: {}",
