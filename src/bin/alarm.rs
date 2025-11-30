@@ -76,6 +76,10 @@ fn main() {
                         );
                     }
                 }
+
+                // Check if sleepwatcher is installed
+                println!();
+                check_installation_status();
             } else {
                 eprintln!(
                     "Failed to schedule: {}",
@@ -86,5 +90,26 @@ fn main() {
         Err(e) => {
             eprintln!("Failed to execute command: {}", e);
         }
+    }
+}
+
+fn check_installation_status() {
+    let home_dir = std::env::var("HOME").unwrap_or_else(|_| String::from("~"));
+    let plist_path = format!(
+        "{}/Library/LaunchAgents/com.alarm.sleepwatcher.plist",
+        home_dir
+    );
+
+    if std::path::Path::new(&plist_path).exists() {
+        println!("✓ Sleepwatcher is already installed and will use the updated schedule.");
+        println!("  The workflows will run automatically when your Mac wakes up.");
+    } else {
+        println!("⚠️  Sleepwatcher is not installed yet.");
+        println!();
+        println!("To complete the setup and enable automatic workflow execution:");
+        println!("  1. Install sleepwatcher: brew install sleepwatcher");
+        println!("  2. Run the installation script: ./install.sh");
+        println!();
+        println!("After installation, workflows will run automatically when your Mac wakes up.");
     }
 }
